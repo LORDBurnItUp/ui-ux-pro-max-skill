@@ -1,0 +1,106 @@
+# GCP Cloud Run Service definition for Hermes Agent
+# Deploy: gcloud run services replace hermes_agent/gcp/cloud_run.yaml --region us-central1
+
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: hermes-agent
+  labels:
+    app: hermes-agent
+    version: v2
+  annotations:
+    run.googleapis.com/ingress: all
+    run.googleapis.com/description: "Hermes AI Swarm Agent — Gemma4:26b + Claude Opus 4.7"
+spec:
+  template:
+    metadata:
+      annotations:
+        # Startup: give Ollama time to load Gemma4:26b (up to 10 min)
+        run.googleapis.com/startup-cpu-boost: "true"
+        autoscaling.knative.dev/minScale: "1"
+        autoscaling.knative.dev/maxScale: "3"
+        # CPU always allocated (needed for Ollama background process)
+        run.googleapis.com/cpu-throttling: "false"
+    spec:
+      containerConcurrency: 1
+      timeoutSeconds: 3600
+      containers:
+        - image: gcr.io/YOUR_PROJECT_ID/hermes-agent:latest
+          resources:
+            limits:
+              cpu: "8"
+              memory: 32Gi
+          ports:
+            - name: http1
+              containerPort: 5001
+          env:
+            - name: GEMMA4_MODEL
+              value: gemma4:26b
+            - name: OLLAMA_BASE_URL
+              value: http://localhost:11434
+            - name: GEMMA4_CTX
+              value: "32768"
+            - name: SWARM_AUTO_RUN
+              value: "true"
+            - name: MAX_CYCLES
+              value: "25"
+            - name: SWARM_INTERVAL_SEC
+              value: "120"
+            - name: GCP_PROJECT_ID
+              value: YOUR_PROJECT_ID
+            - name: GCP_REGION
+              value: us-central1
+            - name: PINECONE_INDEX
+              value: hermes-memory
+            # Secrets from Secret Manager
+            - name: ANTHROPIC_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: hermes-anthropic-key
+                  key: latest
+            - name: TELEGRAM_BOT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: hermes-telegram-token
+                  key: latest
+            - name: DISCORD_BOT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: hermes-discord-token
+                  key: latest
+            - name: SUPABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: hermes-supabase-url
+                  key: latest
+            - name: SUPABASE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: hermes-supabase-key
+                  key: latest
+            - name: PINECONE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: hermes-pinecone-key
+                  key: latest
+            - name: FIREBASE_DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: hermes-firebase-url
+                  key: latest
+          # Mount Firebase service account from Secret Manager
+          volumeMounts:
+            - name: firebase-sa
+              mountPath: /app/firebase-service-account.json
+              subPath: firebase-service-account.json
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 5001
+            initialDelaySeconds: 120
+            periodSeconds: 30
+            failureThreshold: 10
+      volumes:
+        - name: firebase-sa
+          secret:
+            secretName: hermes-firebase-sa

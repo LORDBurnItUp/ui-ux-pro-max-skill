@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HERMES — Swarm Command Center</title>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --border: #1e1e2e;
+    --accent: #7c3aed;
+    --accent2: #06b6d4;
+    --green: #10b981;
+    --red: #ef4444;
+    --yellow: #f59e0b;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --font: 'JetBrains Mono', 'Fira Code', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 13px; }
+
+  /* Layout */
+  .grid { display: grid; grid-template-columns: 260px 1fr 300px; grid-template-rows: 60px 1fr 200px; min-height: 100vh; gap: 1px; background: var(--border); }
+  .cell { background: var(--surface); padding: 16px; overflow: hidden; }
+
+  /* Header */
+  .header { grid-column: 1/-1; display: flex; align-items: center; gap: 16px; padding: 0 20px; }
+  .logo { font-size: 18px; font-weight: 700; color: var(--accent); letter-spacing: 4px; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+  .header-stat { margin-left: auto; display: flex; gap: 24px; }
+  .hstat { text-align: right; }
+  .hstat .label { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 1px; }
+  .hstat .value { font-size: 20px; font-weight: 700; color: var(--green); }
+  .cycle-val { color: var(--accent2) !important; }
+  .continent-val { color: var(--yellow) !important; font-size: 13px !important; }
+
+  /* Sidebar — agents */
+  .sidebar { display: flex; flex-direction: column; gap: 8px; }
+  .sidebar-title { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 2px; margin-bottom: 4px; }
+  .agent-card { border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; transition: border-color .3s; }
+  .agent-card.active { border-color: var(--accent); background: rgba(124,58,237,.08); }
+  .agent-card.idle { border-color: var(--border); }
+  .agent-card.error { border-color: var(--red); }
+  .agent-name { font-weight: 700; font-size: 12px; letter-spacing: 1px; }
+  .agent-status { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .agent-action { font-size: 10px; color: var(--text); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Main — chart + intel */
+  .main { display: flex; flex-direction: column; gap: 12px; }
+  .chart-area { flex: 1; position: relative; }
+  canvas { width: 100% !important; height: 100% !important; }
+  .section-title { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 2px; margin-bottom: 8px; }
+
+  /* Intel feed */
+  .intel-feed { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; max-height: 100%; }
+  .intel-item { border-left: 2px solid var(--accent); padding: 6px 10px; background: rgba(124,58,237,.04); border-radius: 0 4px 4px 0; }
+  .intel-source { font-size: 10px; color: var(--accent2); font-weight: 700; }
+  .intel-content { font-size: 11px; color: var(--text); margin-top: 2px; line-height: 1.4; }
+  .intel-ts { font-size: 9px; color: var(--muted); margin-top: 2px; }
+
+  /* Right panel — signals + leads */
+  .right-panel { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+  .signal-item { border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+  .signal-item.buy { border-left: 3px solid var(--green); }
+  .signal-item.sell { border-left: 3px solid var(--red); }
+  .signal-item.hold { border-left: 3px solid var(--yellow); }
+  .signal-top { display: flex; justify-content: space-between; align-items: center; }
+  .signal-sym { font-weight: 700; font-size: 13px; }
+  .signal-dir { font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 3px; }
+  .signal-dir.buy { background: rgba(16,185,129,.2); color: var(--green); }
+  .signal-dir.sell { background: rgba(239,68,68,.2); color: var(--red); }
+  .signal-dir.hold { background: rgba(245,158,11,.2); color: var(--yellow); }
+  .signal-details { font-size: 10px; color: var(--muted); margin-top: 4px; }
+
+  /* Bottom bar */
+  .bottom-bar { grid-column: 1/-1; display: flex; gap: 16px; align-items: center; padding: 0 20px; overflow-x: auto; }
+  .stat-pill { background: rgba(124,58,237,.1); border: 1px solid rgba(124,58,237,.3); border-radius: 20px; padding: 4px 14px; display: flex; gap: 8px; align-items: center; white-space: nowrap; }
+  .pill-label { font-size: 10px; color: var(--muted); }
+  .pill-value { font-size: 12px; font-weight: 700; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+<div class="grid">
+
+  <!-- Header -->
+  <header class="cell header">
+    <div class="status-dot" id="statusDot"></div>
+    <div class="logo">⚡ HERMES</div>
+    <span style="color:var(--muted);font-size:11px;">SWARM COMMAND CENTER</span>
+    <div class="header-stat">
+      <div class="hstat">
+        <div class="label">Total Profit</div>
+        <div class="value" id="profitDisplay">$0.00</div>
+      </div>
+      <div class="hstat">
+        <div class="label">Cycle</div>
+        <div class="value cycle-val" id="cycleDisplay">0</div>
+      </div>
+      <div class="hstat">
+        <div class="label">Continent</div>
+        <div class="value continent-val" id="continentDisplay">GLOBAL</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Sidebar: Agents -->
+  <div class="cell sidebar">
+    <div class="sidebar-title">Active Agents</div>
+    <div id="agentCards"></div>
+  </div>
+
+  <!-- Main: Profit Chart -->
+  <div class="cell main">
+    <div class="section-title">Profit Curve</div>
+    <div class="chart-area">
+      <canvas id="profitChart"></canvas>
+    </div>
+    <div class="section-title" style="margin-top:12px;">Intel Feed</div>
+    <div class="intel-feed" id="intelFeed" style="max-height:200px;"></div>
+  </div>
+
+  <!-- Right: Signals -->
+  <div class="cell right-panel" id="signalPanel">
+    <div class="section-title">Trading Signals</div>
+  </div>
+
+  <!-- Bottom bar -->
+  <div class="cell bottom-bar" id="bottomBar">
+    <div class="stat-pill"><span class="pill-label">Signals</span><span class="pill-value" id="sigCount">0</span></div>
+    <div class="stat-pill"><span class="pill-label">Leads</span><span class="pill-value" id="leadCount">0</span></div>
+    <div class="stat-pill"><span class="pill-label">Last Updated</span><span class="pill-value" id="lastUpdated">—</span></div>
+    <div class="stat-pill"><span class="pill-label">Uptime Since</span><span class="pill-value" id="uptime">—</span></div>
+  </div>
+
+</div>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<!-- Firebase SDK -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, onValue, query, orderByKey, limitToLast } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+// ── Firebase config (replace with your project values) ───────────────────────
+const firebaseConfig = {
+  apiKey: "__FIREBASE_API_KEY__",
+  authDomain: "__PROJECT_ID__.firebaseapp.com",
+  databaseURL: "__FIREBASE_DATABASE_URL__",
+  projectId: "__PROJECT_ID__",
+  storageBucket: "__PROJECT_ID__.appspot.com",
+};
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+// ── Chart setup ───────────────────────────────────────────────────────────────
+const ctx = document.getElementById("profitChart").getContext("2d");
+const profitChart = new Chart(ctx, {
+  type: "line",
+  data: {
+    labels: [],
+    datasets: [{
+      label: "Profit ($)",
+      data: [],
+      borderColor: "#7c3aed",
+      backgroundColor: "rgba(124,58,237,0.08)",
+      borderWidth: 2,
+      pointRadius: 3,
+      pointBackgroundColor: "#7c3aed",
+      tension: 0.4,
+      fill: true,
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: { duration: 400 },
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { ticks: { color: "#64748b", font: { size: 9 } }, grid: { color: "#1e1e2e" } },
+      y: { ticks: { color: "#64748b", font: { size: 9 }, callback: v => "$" + v }, grid: { color: "#1e1e2e" } }
+    }
+  }
+});
+
+// ── Agent definitions ─────────────────────────────────────────────────────────
+const AGENTS = ["Scout","Validator","Executor","Debugger","Manager","Analyst"];
+
+function renderAgents(agentData) {
+  const container = document.getElementById("agentCards");
+  container.innerHTML = "";
+  AGENTS.forEach(name => {
+    const data = agentData?.[name.toLowerCase()] || {};
+    const status = data.status || "idle";
+    const action = data.last_action || "Waiting...";
+    const card = document.createElement("div");
+    card.className = `agent-card ${status}`;
+    card.innerHTML = `
+      <div class="agent-name">${name.toUpperCase()}</div>
+      <div class="agent-status">${status.toUpperCase()}</div>
+      <div class="agent-action">${action}</div>`;
+    container.appendChild(card);
+  });
+}
+
+// ── Status listener ───────────────────────────────────────────────────────────
+onValue(ref(db, "hermes/status"), snap => {
+  const s = snap.val() || {};
+  document.getElementById("profitDisplay").textContent = "$" + (s.profit || 0).toFixed(2);
+  document.getElementById("cycleDisplay").textContent = s.cycle || 0;
+  document.getElementById("continentDisplay").textContent = s.continent || "GLOBAL";
+  document.getElementById("lastUpdated").textContent = s.last_updated
+    ? new Date(s.last_updated).toLocaleTimeString() : "—";
+  document.getElementById("uptime").textContent = s.uptime_since
+    ? new Date(s.uptime_since).toLocaleDateString() : "—";
+  if (s.intel_preview) {
+    addIntel("STATUS", s.intel_preview, s.last_updated);
+  }
+});
+
+// ── Agent status listener ─────────────────────────────────────────────────────
+onValue(ref(db, "hermes/agents"), snap => {
+  renderAgents(snap.val());
+});
+
+// ── Profit history chart ──────────────────────────────────────────────────────
+onValue(query(ref(db, "hermes/profit_history"), orderByKey(), limitToLast(50)), snap => {
+  const data = snap.val() || {};
+  const labels = [];
+  const values = [];
+  Object.entries(data).sort((a, b) => Number(a[0]) - Number(b[0])).forEach(([cycle, v]) => {
+    labels.push(`C${cycle}`);
+    values.push(v.profit || 0);
+  });
+  profitChart.data.labels = labels;
+  profitChart.data.datasets[0].data = values;
+  profitChart.update();
+});
+
+// ── Intel feed ────────────────────────────────────────────────────────────────
+let intelCount = 0;
+onValue(query(ref(db, "hermes/intel_feed"), orderByKey(), limitToLast(20)), snap => {
+  const feed = document.getElementById("intelFeed");
+  feed.innerHTML = "";
+  const items = Object.values(snap.val() || {}).reverse();
+  items.forEach(item => {
+    addIntel(item.source, item.content, item.ts);
+  });
+});
+
+function addIntel(source, content, ts) {
+  const feed = document.getElementById("intelFeed");
+  const div = document.createElement("div");
+  div.className = "intel-item";
+  div.innerHTML = `
+    <div class="intel-source">${source}</div>
+    <div class="intel-content">${content}</div>
+    <div class="intel-ts">${ts ? new Date(ts).toLocaleTimeString() : ""}</div>`;
+  feed.prepend(div);
+  // Keep max 30 items
+  while (feed.children.length > 30) feed.lastChild.remove();
+}
+
+// ── Signals listener ──────────────────────────────────────────────────────────
+let sigCount = 0, leadCount = 0;
+onValue(query(ref(db, "hermes/signals"), orderByKey(), limitToLast(15)), snap => {
+  const panel = document.getElementById("signalPanel");
+  panel.innerHTML = '<div class="section-title">Trading Signals</div>';
+  const items = Object.values(snap.val() || {}).reverse();
+  sigCount = items.length;
+  document.getElementById("sigCount").textContent = sigCount;
+  items.forEach(sig => {
+    const cls = (sig.direction || "hold").toLowerCase();
+    const div = document.createElement("div");
+    div.className = `signal-item ${cls}`;
+    div.innerHTML = `
+      <div class="signal-top">
+        <span class="signal-sym">${sig.symbol}</span>
+        <span class="signal-dir ${cls}">${sig.direction}</span>
+      </div>
+      <div class="signal-details">
+        Conf: ${sig.confidence}% | $${sig.price} | ${sig.ts ? new Date(sig.ts).toLocaleTimeString() : ""}
+      </div>`;
+    panel.appendChild(div);
+  });
+});
+
+// ── Lead count ────────────────────────────────────────────────────────────────
+onValue(ref(db, "hermes/leads"), snap => {
+  const count = snap.val() ? Object.keys(snap.val()).length : 0;
+  document.getElementById("leadCount").textContent = count;
+});
+</script>
+</body>
+</html>

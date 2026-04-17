@@ -1,28 +1,46 @@
-# Core LangGraph / LangChain
+# ── Core LangGraph / LangChain ────────────────────────────────────────────────
 langgraph>=0.2.0
 langchain-core>=0.3.0
 langchain-ollama>=0.2.0
 
-# Anthropic — Claude Opus 4.7 supervisor
+# ── Anthropic — Claude Opus 4.7 supervisor ────────────────────────────────────
 anthropic>=0.40.0
 
-# Telegram
+# ── Memory — Supabase + Pinecone + Qdrant ────────────────────────────────────
+supabase>=2.0.0
+pinecone-client>=3.0.0
+qdrant-client>=1.9.0
+
+# ── Firebase real-time dashboard ─────────────────────────────────────────────
+firebase-admin>=6.0.0
+
+# ── LiveKit voice call center ─────────────────────────────────────────────────
+livekit-agents>=0.8.0
+livekit-plugins-openai>=0.8.0
+livekit-plugins-silero>=0.6.0
+
+# ── Telegram ──────────────────────────────────────────────────────────────────
 python-telegram-bot[job-queue]>=21.0
 
-# Discord
+# ── Discord ───────────────────────────────────────────────────────────────────
 discord.py>=2.4.0
 
-# WhatsApp / Twilio
+# ── WhatsApp / Twilio ─────────────────────────────────────────────────────────
 twilio>=9.0.0
 flask>=3.0.0
 
-# GCP
+# ── Market data / trading signals ────────────────────────────────────────────
+yfinance>=0.2.40
+pandas>=2.0.0
+
+# ── GCP ───────────────────────────────────────────────────────────────────────
 google-cloud-aiplatform>=1.60.0
 google-cloud-run>=0.10.0
 google-cloud-bigquery>=3.20.0
 
-# Modal (for Kilo.ai deployment)
+# ── Modal (alternative hosting) ───────────────────────────────────────────────
 modal>=0.64.0
 
-# Utilities
+# ── Utilities ─────────────────────────────────────────────────────────────────
 python-dotenv>=1.0.0
+requests>=2.31.0
