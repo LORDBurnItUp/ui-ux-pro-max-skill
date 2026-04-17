@@ -1,0 +1,28 @@
+# Core LangGraph / LangChain
+langgraph>=0.2.0
+langchain-core>=0.3.0
+langchain-ollama>=0.2.0
+
+# Anthropic — Claude Opus 4.7 supervisor
+anthropic>=0.40.0
+
+# Telegram
+python-telegram-bot[job-queue]>=21.0
+
+# Discord
+discord.py>=2.4.0
+
+# WhatsApp / Twilio
+twilio>=9.0.0
+flask>=3.0.0
+
+# GCP
+google-cloud-aiplatform>=1.60.0
+google-cloud-run>=0.10.0
+google-cloud-bigquery>=3.20.0
+
+# Modal (for Kilo.ai deployment)
+modal>=0.64.0
+
+# Utilities
+python-dotenv>=1.0.0
